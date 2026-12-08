@@ -181,7 +181,7 @@ These are the tools this repository's server provides. For the tools on the remo
 | configapi | list_slos | List slos resources |
 | configapi | update_dashboard | Replace a dashboard identified by slug. Use dry_run to validate without saving. |
 | events | get_events_metadata | List properties you can query on events |
-| events | list_events | List events from a given query |
+| events | list_events | List change events (deploys, feature flags, alerts and other categories) that match a query in a time window. get_events_metadata lists the categories, types, sources and label names this tenant's ... |
 | events | list_events_label_values | List values for a given label name |
 | logs | get_log | Get a full log message by its ID. The ID is the unique identifier for the log. Searches the last 7 days unless start or end is set; set them to find an older log. |
 | logs | get_log_histogram | Get histogram of logs from a given query |

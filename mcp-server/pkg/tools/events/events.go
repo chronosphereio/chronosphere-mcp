@@ -17,7 +17,9 @@ package events
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 
 	"github.com/go-openapi/strfmt"
 	"github.com/mark3labs/mcp-go/mcp"
@@ -42,6 +44,14 @@ const (
 	eventFieldLabelValue  = "LABEL_VALUE"
 	eventFieldLensService = "LENS_SERVICE"
 )
+
+// listEventsQuerySyntax is the reminder list_events adds to the error when the
+// backend rejects a query. Keep it in step with the tool's description.
+const listEventsQuerySyntax = `field <op> "value" with op = or != (exact) or =~ or !~ (whole-value regular ` +
+	`expression), joined by AND, OR and parentheses. Fields: category, type, source, title, severity, ` +
+	`lens_service, labels.<name>. Values go in single or double quotes, a label needs the labels. prefix, and ` +
+	`there is no free-text search (use title =~ ".*text.*"). ` +
+	`Example: category = "deploys" AND labels.cluster = "prod"`
 
 type Tools struct {
 	logger      *zap.Logger
@@ -83,9 +93,17 @@ func (t *Tools) MCPTools() []tools.MCPTool {
 	return []tools.MCPTool{
 		{
 			Metadata: tools.NewMetadata("list_events",
-				mcp.WithDescription("List events from a given query"),
+				mcp.WithDescription(`List change events (deploys, feature flags, alerts and other categories) that match a query in a time window. get_events_metadata lists the categories, types, sources and label names this tenant's events have, and list_events_label_values lists one label's values.
+
+Query syntax: each filter is field <op> "value", where op is = or != (exact match) or =~ or !~ (regular expression matched against the whole value). Combine filters with AND and OR, and group them with parentheses. Fields are category, type, source, title, severity, lens_service, and labels.<name> for any label. A label name without the labels. prefix is rejected. Values must be in single or double quotes. There is no IN operator (use OR, or one regular expression), no field:value form, and no free-text search: a bare word such as a service name is rejected. To find events about a service, check get_events_metadata for the lens service names and label names this tenant uses, then filter on lens_service or labels.<name>. To match text in an event's title, use title =~ ".*text.*". An empty query matches every event in the window.
+
+Examples:
+- category = "deploys"
+- category =~ "deploys|feature_flags" AND labels.cluster = "prod"
+- (category = "deploys" OR category = "feature_flags") AND labels.service !~ "test-.*"`),
 				mcp.WithString("query",
-					mcp.Description("The query to filter events e.g. categories, types, sources and arbitrary labels.")),
+					mcp.Description(`Event query, e.g. category = "deploys" AND labels.cluster = "prod". `+
+						`Omit it to list every event in the time range.`)),
 				params.WithTimeRange(),
 			),
 			Handler: func(ctx context.Context, request mcp.CallToolRequest) (*tools.Result, error) {
@@ -109,7 +127,7 @@ func (t *Tools) MCPTools() []tools.MCPTool {
 
 				resp, err := t.dataV1API.Version1.ListEvents(queryParams)
 				if err != nil {
-					return nil, fmt.Errorf("failed to list events: %s", err)
+					return nil, listEventsError(err)
 				}
 				return &tools.Result{
 					JSONContent: resp,
@@ -189,4 +207,14 @@ func (t *Tools) MCPTools() []tools.MCPTool {
 			},
 		},
 	}
+}
+
+// listEventsError wraps a failed list_events call. A rejected request is almost
+// always a malformed query, so it carries the query syntax for the next call.
+func listEventsError(err error) error {
+	var apiErr *version1.ListEventsDefault
+	if errors.As(err, &apiErr) && apiErr.IsCode(http.StatusBadRequest) {
+		return fmt.Errorf("failed to list events: %s\nif the query was rejected, the syntax is: %s", err, listEventsQuerySyntax)
+	}
+	return fmt.Errorf("failed to list events: %s", err)
 }

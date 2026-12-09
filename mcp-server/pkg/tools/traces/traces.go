@@ -18,6 +18,7 @@ package traces
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/go-openapi/strfmt"
 	"github.com/mark3labs/mcp-go/mcp"
@@ -31,6 +32,10 @@ import (
 )
 
 var _ tools.MCPTools = (*Tools)(nil)
+
+// maxQueryWindow is the longest start to end window the ListTraces API accepts
+// for a service/operation query.
+const maxQueryWindow = 15 * time.Minute
 
 type Tools struct {
 	logger *zap.Logger
@@ -68,14 +73,25 @@ func (t *Tools) MCPTools() []tools.MCPTool {
 				params.WithStringArray("trace_ids",
 					mcp.Description("Optional. Trace IDs to filter traces. Can not be used with service or operation"),
 				),
-				params.WithTimeRange(),
+				mcp.WithString("start",
+					mcp.Description("Optional. Start time in RFC3339 format or timestamp in seconds. Defaults to end - 15 minutes. "+
+						"The window from start to end can be at most 15 minutes. Ignored when trace_ids is set."),
+				),
+				mcp.WithString("end",
+					mcp.Description("Optional. End time in RFC3339 format or timestamp in seconds. Defaults to the current time. "+
+						"Ignored when trace_ids is set."),
+				),
 				mcp.WithNumber("limit",
 					mcp.Description("limit the number of results to return")),
 				mcp.WithNumber("offset",
 					mcp.Description("skip `offset` number of results before returning")),
 			),
 			Handler: func(ctx context.Context, request mcp.CallToolRequest) (*tools.Result, error) {
-				timeRange, err := params.ParseTimeRange(request)
+				end, err := params.Time(request, "end", false, time.Now())
+				if err != nil {
+					return nil, err
+				}
+				start, err := params.Time(request, "start", false, end.Add(-maxQueryWindow))
 				if err != nil {
 					return nil, err
 				}
@@ -116,9 +132,17 @@ func (t *Tools) MCPTools() []tools.MCPTool {
 					queryParams.Body.QueryType = models.ListTracesRequestQueryTypeTRACEIDS
 					// Don't set start and end time when querying for trace ids.
 				} else {
+					if !start.Before(end) {
+						return nil, fmt.Errorf("start (%s) must be before end (%s)",
+							start.Format(time.RFC3339), end.Format(time.RFC3339))
+					}
+					if window := end.Sub(start); window > maxQueryWindow {
+						return nil, fmt.Errorf("time range from start to end is %s, which exceeds the maximum of %s; narrow the window",
+							window, maxQueryWindow)
+					}
 					queryParams.Body.QueryType = models.ListTracesRequestQueryTypeSERVICEOPERATION
-					queryParams.Body.StartTime = strfmt.DateTime(timeRange.Start)
-					queryParams.Body.EndTime = strfmt.DateTime(timeRange.End)
+					queryParams.Body.StartTime = strfmt.DateTime(start)
+					queryParams.Body.EndTime = strfmt.DateTime(end)
 				}
 
 				if service != "" {

@@ -327,3 +327,91 @@ func TestListTracesQueryTypeFields(t *testing.T) {
 		})
 	}
 }
+
+func TestListTracesTimeRange(t *testing.T) {
+	tests := []struct {
+		name         string
+		requestArgs  map[string]any
+		expectWindow time.Duration
+		expectErr    string
+	}{
+		{
+			name:         "default start is end minus 15 minutes",
+			requestArgs:  map[string]any{"end": "2025-01-01T01:00:00Z"},
+			expectWindow: 15 * time.Minute,
+		},
+		{
+			name:         "default start and end",
+			requestArgs:  map[string]any{},
+			expectWindow: 15 * time.Minute,
+		},
+		{
+			name: "15 minute window is accepted",
+			requestArgs: map[string]any{
+				"start": "2025-01-01T00:45:00Z",
+				"end":   "2025-01-01T01:00:00Z",
+			},
+			expectWindow: 15 * time.Minute,
+		},
+		{
+			name: "window over 15 minutes is rejected",
+			requestArgs: map[string]any{
+				"start": "2025-01-01T00:00:00Z",
+				"end":   "2025-01-01T01:00:00Z",
+			},
+			expectErr: "exceeds the maximum of 15m0s",
+		},
+		{
+			name: "start after end is rejected",
+			requestArgs: map[string]any{
+				"start": "2025-01-01T01:00:00Z",
+				"end":   "2025-01-01T00:55:00Z",
+			},
+			expectErr: "must be before end",
+		},
+		{
+			name: "trace_ids query ignores the window",
+			requestArgs: map[string]any{
+				"trace_ids": []any{"trace-1"},
+				"start":     "2025-01-01T00:00:00Z",
+				"end":       "2025-01-01T01:00:00Z",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var capturedRequest *models.Datav1ListTracesRequest
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				body, err := io.ReadAll(r.Body)
+				require.NoError(t, err)
+				capturedRequest = &models.Datav1ListTracesRequest{}
+				require.NoError(t, json.Unmarshal(body, capturedRequest))
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusOK)
+				_, err = w.Write([]byte(`{"traces": []}`))
+				require.NoError(t, err)
+			}))
+			defer server.Close()
+
+			transport := datav1.DefaultTransportConfig().
+				WithHost(server.URL[7:]).
+				WithSchemes([]string{"http"})
+			tools, err := NewTools(datav1.NewHTTPClientWithConfig(nil, transport), zaptest.NewLogger(t))
+			require.NoError(t, err)
+
+			_, err = tools.MCPTools()[0].Handler(t.Context(), mcp.CallToolRequest{
+				Params: mcp.CallToolParams{Name: "list_traces", Arguments: tt.requestArgs},
+			})
+			if tt.expectErr != "" {
+				require.ErrorContains(t, err, tt.expectErr)
+				assert.Nil(t, capturedRequest, "request should not reach the API")
+				return
+			}
+			require.NoError(t, err)
+			require.NotNil(t, capturedRequest)
+			window := time.Time(capturedRequest.EndTime).Sub(time.Time(capturedRequest.StartTime))
+			assert.Equal(t, tt.expectWindow, window)
+		})
+	}
+}

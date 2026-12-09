@@ -179,3 +179,60 @@ func TestEventFieldValuesTools(t *testing.T) {
 		})
 	}
 }
+
+func TestListEventsError(t *testing.T) {
+	tests := []struct {
+		name       string
+		status     int
+		wantSyntax bool
+	}{
+		{name: "rejected query carries the syntax", status: http.StatusBadRequest, wantSyntax: true},
+		{name: "other client error does not", status: http.StatusNotFound, wantSyntax: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				assert.Equal(t, "/api/v1/data/events", r.URL.Path)
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(tt.status)
+				_, err := w.Write([]byte(`{"message": "Invalid value for field query"}`))
+				assert.NoError(t, err)
+			}))
+			defer server.Close()
+
+			transport := datav1.DefaultTransportConfig().
+				WithHost(server.URL[7:]).
+				WithSchemes([]string{"http"})
+			eventTools, err := NewTools(
+				datav1.NewHTTPClientWithConfig(nil, transport),
+				zaptest.NewLogger(t),
+				links.NewBuilder("https://test.chronosphere.io"),
+			)
+			require.NoError(t, err)
+
+			var tool *tools.MCPTool
+			for _, mt := range eventTools.MCPTools() {
+				if mt.Metadata.Name == "list_events" {
+					tool = &mt
+				}
+			}
+			require.NotNil(t, tool)
+
+			_, err = tool.Handler(t.Context(), mcp.CallToolRequest{
+				Params: mcp.CallToolParams{
+					Name:      "list_events",
+					Arguments: map[string]any{"query": `cluster = "prod"`},
+				},
+			})
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "failed to list events")
+			assert.Contains(t, err.Error(), "Invalid value for field query")
+			if tt.wantSyntax {
+				assert.Contains(t, err.Error(), "the syntax is: "+listEventsQuerySyntax)
+			} else {
+				assert.NotContains(t, err.Error(), "the syntax is:")
+			}
+		})
+	}
+}

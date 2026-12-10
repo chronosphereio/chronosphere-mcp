@@ -166,7 +166,9 @@ These are the tools this repository's server provides. For the tools on the remo
 | configapi | get_drop_rule | Get drop-rules resource |
 | configapi | get_mapping_rule | Get mapping-rules resource |
 | configapi | get_monitor | Get monitors resource |
+| configapi | get_muting_rule | Get muting-rules resource |
 | configapi | get_notification_policy | Get notification-policies resource |
+| configapi | get_notifier | Get notifiers resource, with credentials redacted |
 | configapi | get_recording_rule | Get recording-rules resource |
 | configapi | get_rollup_rule | Get rollup-rules resource |
 | configapi | get_slo | Get slos resource |
@@ -175,7 +177,9 @@ These are the tools this repository's server provides. For the tools on the remo
 | configapi | list_drop_rules | List drop-rules resources |
 | configapi | list_mapping_rules | List mapping-rules resources |
 | configapi | list_monitors | List monitors resources |
+| configapi | list_muting_rules | List muting-rules resources |
 | configapi | list_notification_policies | List notification-policies resources |
+| configapi | list_notifiers | List notifiers resources, with credentials redacted |
 | configapi | list_recording_rules | List recording-rules resources |
 | configapi | list_rollup_rules | List rollup-rules resources |
 | configapi | list_slos | List slos resources |

@@ -293,6 +293,9 @@ func TestQuoteField(t *testing.T) {
 		{name: "leading hyphen", field: "-x", want: "['-x']"},
 		{name: "empty segment", field: "a..b", want: "['a..b']"},
 		{name: "keyword", field: "by", want: "['by']"},
+		{name: "bracketed key", field: `resource.attributes["k8s.cluster.name"]`, want: `resource.attributes["k8s.cluster.name"]`},
+		{name: "bracketed key after a dot", field: `kubernetes.labels.['app.io/name']`, want: `kubernetes.labels.['app.io/name']`},
+		{name: "unclosed bracket", field: `labels["a.b`, wantErr: true},
 		{name: "quote", field: "it's", wantErr: true},
 		{name: "pipe", field: "a|b", wantErr: true},
 		{name: "empty", field: "", wantErr: true},
@@ -427,6 +430,12 @@ func TestFieldValuesQuery(t *testing.T) {
 			field:   `a"b`,
 			limit:   5,
 			wantErr: true,
+		},
+		{
+			name:  "limit above the API's maximum",
+			field: "service",
+			limit: 50000,
+			want:  "filter service exists | summarize n = count() by service | sort by n desc | limit 10000",
 		},
 		{
 			name:    "non-positive limit",

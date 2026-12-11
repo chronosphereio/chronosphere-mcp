@@ -432,6 +432,12 @@ func TestFieldValuesQuery(t *testing.T) {
 			wantErr: true,
 		},
 		{
+			name:  "limit above the API's maximum",
+			field: "service",
+			limit: 50000,
+			want:  "filter service exists | summarize n = count() by service | sort by n desc | limit 10000",
+		},
+		{
 			name:    "non-positive limit",
 			field:   "service",
 			limit:   0,

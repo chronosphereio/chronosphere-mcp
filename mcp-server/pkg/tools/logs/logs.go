@@ -219,7 +219,7 @@ Searches the last 7 days unless start or end is set; set them to find an older l
 				withLogQueryParam(),
 				params.WithTimeRange(),
 				params.WithStringArray("group_by",
-					mcp.Description(`Log fields to group results within each bucket. May be "service", "severity" or any label name, or unset to have one group per bucket.`),
+					mcp.Description(`Log fields to group results within each bucket. May be "service", "severity" or any label name, written as in a query (resource.attributes["k8s.cluster.name"] for a key that itself contains dots), or unset to have one group per bucket.`),
 				),
 			),
 			Handler: func(ctx context.Context, request mcp.CallToolRequest) (*tools.Result, error) {
@@ -447,6 +447,9 @@ func histogramQuery(query string, step time.Duration, groupBy []string) (string,
 
 // fieldValuesQuery returns a query that counts the logs matching query per value of field,
 // most frequent first.
+// maxFieldValuesLimit is the most rows the logs API returns for one query.
+const maxFieldValuesLimit = 10000
+
 func fieldValuesQuery(query, field string, limit int) (string, error) {
 	quoted, err := quoteField(field)
 	if err != nil {
@@ -455,6 +458,7 @@ func fieldValuesQuery(query, field string, limit int) (string, error) {
 	if limit <= 0 {
 		return "", fmt.Errorf("limit must be positive, got %d", limit)
 	}
+	limit = min(limit, maxFieldValuesLimit)
 	return pipe(query, fmt.Sprintf("filter %s exists | summarize n = count() by %s | sort by n desc | limit %d", quoted, quoted, limit)), nil
 }
 

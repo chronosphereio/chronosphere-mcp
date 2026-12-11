@@ -671,6 +671,28 @@ func TestObjectArray(t *testing.T) {
 	}
 }
 
+func TestParseTimeRange(t *testing.T) {
+	_, err := ParseTimeRange(createRequestWithArgs(map[string]interface{}{
+		"start": "2026-12-10T12:00:00Z",
+		"end":   "2026-12-10T11:00:00Z",
+	}))
+	require.EqualError(t, err, "start 2026-12-10T12:00:00Z is after end 2026-12-10T11:00:00Z")
+
+	timeRange, err := ParseTimeRange(createRequestWithArgs(map[string]interface{}{
+		"start": "2026-12-10T11:00:00Z",
+		"end":   "2026-12-10T12:00:00Z",
+	}))
+	require.NoError(t, err)
+	require.Equal(t, time.Hour, timeRange.End.Sub(timeRange.Start))
+
+	timeRange, err = ParseTimeRange(createRequestWithArgs(map[string]interface{}{
+		"start": "2026-12-10T12:00:00Z",
+		"end":   "2026-12-10T12:00:00Z",
+	}))
+	require.NoError(t, err)
+	require.Equal(t, timeRange.Start, timeRange.End)
+}
+
 // Helper function to create a CallToolRequest with specified arguments
 func createRequestWithArgs(args map[string]interface{}) mcp.CallToolRequest {
 	request := mcp.CallToolRequest{}

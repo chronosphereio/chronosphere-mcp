@@ -15,6 +15,7 @@
 package params
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -37,6 +38,15 @@ type TimeRange struct {
 	End   time.Time
 }
 
+// CheckTimeRange rejects a range that starts after it ends, which the APIs
+// would otherwise reject with an error that names their own fields.
+func CheckTimeRange(start, end time.Time) error {
+	if start.After(end) {
+		return fmt.Errorf("start %s is after end %s", start.Format(time.RFC3339), end.Format(time.RFC3339))
+	}
+	return nil
+}
+
 // ParseTimeRange parses start and end time parameters from the request.
 func ParseTimeRange(request mcp.CallToolRequest) (*TimeRange, error) {
 	end, err := Time(request, "end", false, time.Now())
@@ -45,6 +55,9 @@ func ParseTimeRange(request mcp.CallToolRequest) (*TimeRange, error) {
 	}
 	start, err := Time(request, "start", false, end.Add(-time.Hour))
 	if err != nil {
+		return nil, err
+	}
+	if err := CheckTimeRange(start, end); err != nil {
 		return nil, err
 	}
 	return &TimeRange{

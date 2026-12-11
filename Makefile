@@ -55,7 +55,7 @@ build-mcpgen:
 .PHONY: tools-mcpgen
 tools-gen: build-mcpgen
 	$(tools_bin_path)/mcpgen -spec ./generated/configv1/spec.json -pkg configv1 -target ./mcp-server/pkg/generated/tools/configv1 -allowed-entities \
-		classic-dashboards,drop-rules,dashboards,mapping-rules,monitors,recording-rules,rollup-rules,slos,notification-policies
+		classic-dashboards,drop-rules,dashboards,mapping-rules,monitors,recording-rules,rollup-rules,slos,notification-policies,muting-rules,notifiers
 
 .PHONY: lint
 lint: install-tools

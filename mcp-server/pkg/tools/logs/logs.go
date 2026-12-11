@@ -19,6 +19,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"regexp"
 	"strings"
 	"time"
@@ -149,7 +150,7 @@ To see every field of a log, pass its logID to the get_log tool.`),
 
 				resp, err := t.dataV1API.Version1.QueryLogsRange(queryParams)
 				if err != nil {
-					return nil, fmt.Errorf("failed to query logs range: %s", err)
+					return nil, logQueryError("failed to query logs range", err)
 				}
 
 				resp.Payload, _ = trimLogEntries(resp.Payload, limit, offset)
@@ -246,7 +247,7 @@ Searches the last 7 days unless start or end is set; set them to find an older l
 
 				resp, err := t.queryLogsRange(ctx, histQuery, timeRange.Start, timeRange.End)
 				if err != nil {
-					return nil, fmt.Errorf("failed to get log histogram: %s", err)
+					return nil, logQueryError("failed to get log histogram", err)
 				}
 
 				return &tools.Result{
@@ -286,7 +287,7 @@ To see which fields a log has, pass its logID to the get_log tool.`),
 					mcp.Required(),
 				),
 				mcp.WithNumber("limit",
-					mcp.Description("Maximum number of field values to return. Default is 100."),
+					mcp.Description("Maximum number of field values to return. Default is 100, at most 10000."),
 				),
 			),
 			Handler: func(ctx context.Context, request mcp.CallToolRequest) (*tools.Result, error) {
@@ -317,7 +318,7 @@ To see which fields a log has, pass its logID to the get_log tool.`),
 
 				resp, err := t.queryLogsRange(ctx, valuesQuery, timeRange.Start, timeRange.End)
 				if err != nil {
-					return nil, fmt.Errorf("failed to list log field values: %s", err)
+					return nil, logQueryError("failed to list log field values", err)
 				}
 
 				values, err := fieldValuesFromGrid(resp)
@@ -669,8 +670,28 @@ func createCompactSummary(resp *models.Datav1QueryLogsRangeResponse) *CompactLog
 	return summary
 }
 
+// logQuerySyntax is the log filter syntax, for the query parameter's description
+// and for the error when the backend rejects a query.
+const logQuerySyntax = `field <op> "value" with op = or != (exact), =~ or !~ (regular expression, ` +
+	`matches anywhere in the value), : (contains), or < <= > >=; field exists; or a quoted string alone ` +
+	`for full-text search. Join them with AND, OR, NOT and parentheses (use parentheses when mixing AND ` +
+	`and OR); a space also means AND. Strings and search terms go in double or single quotes, numbers do ` +
+	`not. There is no IN (use =~ "a|b"), no * and no - for NOT; leave the query empty to match every ` +
+	`log. A key that itself contains dots goes in brackets, as in resource.attributes["k8s.cluster.name"]. ` +
+	`Example: service = "gateway" AND severity =~ "WARN|ERROR" AND "timeout"`
+
 func withLogQueryParam() mcp.ToolOption {
 	return mcp.WithString("query",
-		mcp.Description(`Query to filter logs e.g. service="gateway" AND level="ERROR"`),
+		mcp.Description("Query to filter logs. Syntax: "+logQuerySyntax),
 	)
+}
+
+// logQueryError adds the log filter syntax to the error when the backend
+// rejects the request, which is most often a query it cannot parse.
+func logQueryError(msg string, err error) error {
+	var apiErr *version1.QueryLogsRangeDefault
+	if errors.As(err, &apiErr) && apiErr.IsCode(http.StatusBadRequest) {
+		return fmt.Errorf("%s: %s\nif the query was rejected, the syntax is: %s", msg, err, logQuerySyntax)
+	}
+	return fmt.Errorf("%s: %s", msg, err)
 }

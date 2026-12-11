@@ -278,15 +278,19 @@ Searches the last 7 days unless start or end is set; set them to find an older l
 		{
 			Metadata: tools.NewMetadata("list_log_field_values",
 				mcp.WithDescription(`List field values of logs, most frequent first, with the number of matching logs that have each value.
+It counts every matching log in the time range, so use it on fields with a modest number of values, such as
+service, severity or a Kubernetes label, and keep the range to what you need: a day or more of a busy service can
+time out. logID cannot be listed, and a field that differs on almost every log, such as message, gives no useful
+counts and can exceed the query's memory limit. To get log IDs, call query_logs_range with "| project logID".
 To see which fields a log has, pass its logID to the get_log tool.`),
 				withLogQueryParam(),
 				params.WithTimeRange(),
 				mcp.WithString("field_name",
-					mcp.Description("Field name for listing values"),
+					mcp.Description(`Field name for listing values, written as in a query: service, kubernetes.namespace_name, or resource.attributes["k8s.cluster.name"] for a key that itself contains dots.`),
 					mcp.Required(),
 				),
 				mcp.WithNumber("limit",
-					mcp.Description("Maximum number of field values to return. Default is 100."),
+					mcp.Description("Maximum number of field values to return. Default is 100, at most 10000."),
 				),
 			),
 			Handler: func(ctx context.Context, request mcp.CallToolRequest) (*tools.Result, error) {
@@ -374,12 +378,18 @@ This finds fields in the raw log body. It can miss labels added by the ingestion
 that are not in the payload, so if you know a field name, try list_log_field_values directly.`)
 }
 
+// pathSegment is one segment of a field path: bare, or a key in ["..."] or ['...'].
+const pathSegment = `([A-Za-z0-9_/@][A-Za-z0-9_/@-]*|\["[A-Za-z0-9_/@.: -]+"\]|\['[A-Za-z0-9_/@.: -]+'\])`
+
 var (
 	// bareFieldRE matches field names the query grammar accepts unquoted: dot-separated
 	// segments of [A-Za-z0-9_/@-] that do not start with "-".
 	bareFieldRE = regexp.MustCompile(`^[A-Za-z0-9_/@][A-Za-z0-9_/@-]*(\.[A-Za-z0-9_/@][A-Za-z0-9_/@-]*)*$`)
 	// bracketFieldRE matches field names the grammar accepts inside ['...'].
 	bracketFieldRE = regexp.MustCompile(`^[A-Za-z0-9_/@.: -]+$`)
+	// bracketedPathRE matches a path the caller already wrote with bracketed segments, as in
+	// resource.attributes["k8s.cluster.name"].
+	bracketedPathRE = regexp.MustCompile(`^` + pathSegment + `(\.?` + pathSegment + `)*$`)
 	// queryKeywords are words that would be read as part of the query rather than as a field name.
 	queryKeywords = map[string]struct{}{
 		"and": {}, "or": {}, "NOT": {}, "by": {}, "step": {}, "exists": {}, "asc": {}, "desc": {}, "true": {}, "false": {},
@@ -390,6 +400,9 @@ var (
 // quoting for names that are not bare identifiers.
 func quoteField(name string) (string, error) {
 	if _, ok := queryKeywords[name]; !ok && bareFieldRE.MatchString(name) {
+		return name, nil
+	}
+	if strings.Contains(name, "[") && bracketedPathRE.MatchString(name) {
 		return name, nil
 	}
 	if bracketFieldRE.MatchString(name) {

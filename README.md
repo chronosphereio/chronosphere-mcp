@@ -190,7 +190,7 @@ These are the tools this repository's server provides. For the tools on the remo
 | logs | get_log | Get a full log message by its ID. The ID is the unique identifier for the log. Searches the last 7 days unless start or end is set; set them to find an older log. |
 | logs | get_log_histogram | Get histogram of logs from a given query |
 | logs | list_log_field_names | Deprecated: no longer supported, always returns an error. List field names of logs |
-| logs | list_log_field_values | List field values of logs, most frequent first, with the number of matching logs that have each value. To see which fields a log has, pass its logID to the get_log tool. |
+| logs | list_log_field_values | List field values of logs, most frequent first, with the number of matching logs that have each value. It counts every matching log in the time range, so use it on fields with a modest number of va... |
 | logs | query_logs_range | Execute a range query for logs. This endpoint returns logs as either timeSeries or gridData. It may return a large amount of data, so be careful putting the result of this direction into context. U... |
 | metric_usage | list_metric_usages_by_label_name | Lists metric usage statistics grouped by label name. Use this to find unused or high-cardinality labels that could be dropped. Response fields: - label_name: The name of the label - dpps: Data poin... |
 | metric_usage | list_metric_usages_by_metric_name | Lists metric usage statistics grouped by metric name. Use this to find unused or underutilized metrics that could be dropped to reduce costs. Response fields: - metric_name: The name of the metric ... |

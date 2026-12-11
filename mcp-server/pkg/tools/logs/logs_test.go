@@ -714,6 +714,14 @@ func TestListLogFieldNamesRetired(t *testing.T) {
 	}
 }
 
+func TestLogQueryError(t *testing.T) {
+	rejected := logQueryError("failed to query logs range", version1.NewQueryLogsRangeDefault(http.StatusBadRequest))
+	assert.ErrorContains(t, rejected, "if the query was rejected, the syntax is: "+logQuerySyntax)
+
+	limited := logQueryError("failed to query logs range", version1.NewQueryLogsRangeDefault(http.StatusTooManyRequests))
+	assert.NotContains(t, limited.Error(), logQuerySyntax)
+}
+
 func TestCreateCompactSummary(t *testing.T) {
 	resp := &models.Datav1QueryLogsRangeResponse{
 		GridData: &models.QueryLogsRangeResponseGridData{

@@ -259,23 +259,6 @@ Searches the last 7 days unless start or end is set; set them to find an older l
 			},
 		},
 		{
-			Metadata: tools.NewMetadata("list_log_field_names",
-				mcp.WithDescription("Deprecated: no longer supported, always returns an error. List field names of logs"),
-				withLogQueryParam(),
-				params.WithTimeRange(),
-				mcp.WithNumber("limit",
-					mcp.Description("Maximum number of field names to return. Default is 100."),
-				),
-			),
-			Handler: func(_ context.Context, request mcp.CallToolRequest) (*tools.Result, error) {
-				query, err := params.String(request, "query", false, "")
-				if err != nil {
-					return nil, err
-				}
-				return nil, listLogFieldNamesRetiredError(query)
-			},
-		},
-		{
 			Metadata: tools.NewMetadata("list_log_field_values",
 				mcp.WithDescription(`List field values of logs, most frequent first, with the number of matching logs that have each value.
 To see which fields a log has, pass its logID to the get_log tool.`),
@@ -355,23 +338,6 @@ func (t *Tools) queryLogsRange(ctx context.Context, query string, start, end tim
 		return &models.Datav1QueryLogsRangeResponse{}, nil
 	}
 	return resp.Payload, nil
-}
-
-// listLogFieldNamesRetiredError is the error list_log_field_names returns on every call.
-// query is the caller's query, used to make the suggested query_logs_range call concrete.
-func listLogFieldNamesRetiredError(query string) error {
-	sampleQuery := "project logID, payload | limit 20"
-	if q := strings.TrimSpace(query); q != "" {
-		sampleQuery = q + " | " + sampleQuery
-	}
-	return errors.New(`list_log_field_names is no longer supported.
-To approximate it:
-1. Call query_logs_range with query ` + "`" + sampleQuery + "`" + ` over the same time range.
-2. Collect the keys that appear across the returned payloads. Fields present on more of the sampled logs are
-   the common ones.
-3. To confirm a candidate field and see its values, call list_log_field_values with that field_name.
-This finds fields in the raw log body. It can miss labels added by the ingestion pipeline and OTLP attributes
-that are not in the payload, so if you know a field name, try list_log_field_values directly.`)
 }
 
 var (

@@ -19,7 +19,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"strings"
 	"testing"
 	"time"
 
@@ -650,66 +649,6 @@ func TestListLogFieldValuesTool(t *testing.T) {
 			assert.Equal(t,
 				`severity="ERROR" | filter service exists | summarize n = count() by service | sort by n desc | limit 5`,
 				server.requests[0].Get("query"))
-		})
-	}
-}
-
-func TestListLogFieldNamesRetired(t *testing.T) {
-	const withQuery = "list_log_field_names is no longer supported.\n" +
-		"To approximate it:\n" +
-		"1. Call query_logs_range with query `service=\"gateway\" | project logID, payload | limit 20` over the same time range.\n" +
-		"2. Collect the keys that appear across the returned payloads. Fields present on more of the sampled logs are\n" +
-		"   the common ones.\n" +
-		"3. To confirm a candidate field and see its values, call list_log_field_values with that field_name.\n" +
-		"This finds fields in the raw log body. It can miss labels added by the ingestion pipeline and OTLP attributes\n" +
-		"that are not in the payload, so if you know a field name, try list_log_field_values directly."
-	const withoutQuery = "list_log_field_names is no longer supported.\n" +
-		"To approximate it:\n" +
-		"1. Call query_logs_range with query `project logID, payload | limit 20` over the same time range.\n" +
-		"2. Collect the keys that appear across the returned payloads. Fields present on more of the sampled logs are\n" +
-		"   the common ones.\n" +
-		"3. To confirm a candidate field and see its values, call list_log_field_values with that field_name.\n" +
-		"This finds fields in the raw log body. It can miss labels added by the ingestion pipeline and OTLP attributes\n" +
-		"that are not in the payload, so if you know a field name, try list_log_field_values directly."
-
-	tests := []struct {
-		name    string
-		args    map[string]any
-		wantErr string
-	}{
-		{
-			name:    "with query",
-			args:    map[string]any{"query": `service="gateway"`, "start": "2026-01-01T00:00:00Z", "limit": float64(10)},
-			wantErr: withQuery,
-		},
-		{
-			name:    "without query",
-			args:    map[string]any{},
-			wantErr: withoutQuery,
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			server := newFakeLogsServer(t, `{}`)
-			tools := newTestTools(t, server.URL)
-
-			var found bool
-			for _, tool := range tools.MCPTools() {
-				if tool.Metadata.Name != "list_log_field_names" {
-					continue
-				}
-				found = true
-				assert.True(t, strings.HasPrefix(tool.Metadata.Description, "Deprecated: no longer supported, always returns an error."))
-				for _, p := range []string{"query", "start", "end", "limit"} {
-					assert.Contains(t, tool.Metadata.InputSchema.Properties, p)
-				}
-			}
-			require.True(t, found, "list_log_field_names must stay registered")
-
-			_, err := callTool(t, tools, "list_log_field_names", tt.args)
-			require.Error(t, err)
-			assert.Equal(t, tt.wantErr, err.Error())
-			assert.Empty(t, server.requests, "list_log_field_names must not call the API")
 		})
 	}
 }

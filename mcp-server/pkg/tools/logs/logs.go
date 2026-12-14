@@ -193,9 +193,10 @@ Searches the last 7 days unless start or end is set; set them to find an older l
 				if err != nil {
 					return nil, err
 				}
-				// A caller that knows the log's timestamp sets start and end to it, cut to the second.
+				// A caller that knows the log's timestamp sets start and end to it, cut or
+				// rounded to the second.
 				if start.Equal(end) {
-					end = end.Add(time.Minute)
+					start, end = start.Add(-time.Minute), end.Add(time.Minute)
 				}
 				if err := params.CheckTimeRange(start, end); err != nil {
 					return nil, err

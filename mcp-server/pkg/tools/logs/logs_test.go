@@ -560,7 +560,7 @@ func TestGetLogTool(t *testing.T) {
 		assert.True(t, before.Equal(time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)))
 	})
 
-	t.Run("start equal to end searches the next minute", func(t *testing.T) {
+	t.Run("start equal to end searches a minute either side", func(t *testing.T) {
 		_, err := callTool(t, tools, "get_log", map[string]any{
 			"id":    "abc",
 			"start": "2026-01-01T00:00:00Z",
@@ -568,7 +568,7 @@ func TestGetLogTool(t *testing.T) {
 		})
 		require.NoError(t, err)
 		req := server.requests[len(server.requests)-1]
-		assert.Equal(t, "2026-01-01T00:00:00.000Z", req.Get("time_range.after"))
+		assert.Equal(t, "2025-12-31T23:59:00.000Z", req.Get("time_range.after"))
 		assert.Equal(t, "2026-01-01T00:01:00.000Z", req.Get("time_range.before"))
 	})
 

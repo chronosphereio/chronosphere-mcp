@@ -166,9 +166,7 @@ These are the tools this repository's server provides. For the tools on the remo
 | configapi | get_drop_rule | Get drop-rules resource |
 | configapi | get_mapping_rule | Get mapping-rules resource |
 | configapi | get_monitor | Get monitors resource |
-| configapi | get_muting_rule | Get muting-rules resource |
 | configapi | get_notification_policy | Get notification-policies resource |
-| configapi | get_notifier | Get notifiers resource, with credentials redacted |
 | configapi | get_recording_rule | Get recording-rules resource |
 | configapi | get_rollup_rule | Get rollup-rules resource |
 | configapi | get_slo | Get slos resource |
@@ -177,9 +175,7 @@ These are the tools this repository's server provides. For the tools on the remo
 | configapi | list_drop_rules | List drop-rules resources |
 | configapi | list_mapping_rules | List mapping-rules resources |
 | configapi | list_monitors | List monitors resources |
-| configapi | list_muting_rules | List muting-rules resources |
 | configapi | list_notification_policies | List notification-policies resources |
-| configapi | list_notifiers | List notifiers resources, with credentials redacted |
 | configapi | list_recording_rules | List recording-rules resources |
 | configapi | list_rollup_rules | List rollup-rules resources |
 | configapi | list_slos | List slos resources |
@@ -189,7 +185,6 @@ These are the tools this repository's server provides. For the tools on the remo
 | events | list_events_label_values | List values for a given label name |
 | logs | get_log | Get a full log message by its ID. The ID is the unique identifier for the log. Searches the last 7 days unless start or end is set; set them to find an older log. |
 | logs | get_log_histogram | Get histogram of logs from a given query |
-| logs | list_log_field_names | Deprecated: no longer supported, always returns an error. List field names of logs |
 | logs | list_log_field_values | List field values of logs, most frequent first, with the number of matching logs that have each value. It counts every matching log in the time range, so use it on fields with a modest number of va... |
 | logs | query_logs_range | Execute a range query for logs. This endpoint returns logs as either timeSeries or gridData. It may return a large amount of data, so be careful putting the result of this direction into context. U... |
 | metric_usage | list_metric_usages_by_label_name | Lists metric usage statistics grouped by label name. Use this to find unused or high-cardinality labels that could be dropped. Response fields: - label_name: The name of the label - dpps: Data poin... |

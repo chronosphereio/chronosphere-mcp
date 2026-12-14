@@ -192,6 +192,9 @@ Searches the last 7 days unless start or end is set; set them to find an older l
 				if err != nil {
 					return nil, err
 				}
+				if err := params.CheckTimeRange(start, end); err != nil {
+					return nil, err
+				}
 
 				query := getLogQuery(id)
 				resp, err := t.queryLogsRange(ctx, query, start, end)

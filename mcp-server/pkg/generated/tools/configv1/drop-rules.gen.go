@@ -2,6 +2,7 @@ package configv1
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -20,7 +21,7 @@ func GetDropRule(api *configv1.ConfigV1API, logger *zap.Logger) tools.MCPTool {
 			mcp.WithDescription("Get drop-rules resource"),
 
 			mcp.WithString("slug",
-				mcp.Description(""),
+				mcp.Description("Slug of the drop rule, as list_drop_rules returns it."),
 				mcp.Required(),
 			),
 		),
@@ -38,6 +39,10 @@ func GetDropRule(api *configv1.ConfigV1API, logger *zap.Logger) tools.MCPTool {
 
 			resp, err := api.DropRule.ReadDropRule(queryParams)
 			if err != nil {
+				var notFound *drop_rule.ReadDropRuleNotFound
+				if errors.As(err, &notFound) {
+					return nil, fmt.Errorf("failed to call ReadDropRule: %s\nNo drop rule has slug %q. Use list_drop_rules to find the slug.", err, slug)
+				}
 				return nil, fmt.Errorf("failed to call ReadDropRule: %s", err)
 			}
 			return &tools.Result{

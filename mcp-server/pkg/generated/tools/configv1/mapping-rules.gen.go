@@ -2,6 +2,7 @@ package configv1
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -20,7 +21,7 @@ func GetMappingRule(api *configv1.ConfigV1API, logger *zap.Logger) tools.MCPTool
 			mcp.WithDescription("Get mapping-rules resource"),
 
 			mcp.WithString("slug",
-				mcp.Description(""),
+				mcp.Description("Slug of the mapping rule, as list_mapping_rules returns it."),
 				mcp.Required(),
 			),
 		),
@@ -38,6 +39,10 @@ func GetMappingRule(api *configv1.ConfigV1API, logger *zap.Logger) tools.MCPTool
 
 			resp, err := api.MappingRule.ReadMappingRule(queryParams)
 			if err != nil {
+				var notFound *mapping_rule.ReadMappingRuleNotFound
+				if errors.As(err, &notFound) {
+					return nil, fmt.Errorf("failed to call ReadMappingRule: %s\nNo mapping rule has slug %q. Use list_mapping_rules to find the slug.", err, slug)
+				}
 				return nil, fmt.Errorf("failed to call ReadMappingRule: %s", err)
 			}
 			return &tools.Result{

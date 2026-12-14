@@ -2,6 +2,7 @@ package configv1
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -20,7 +21,7 @@ func GetRollupRule(api *configv1.ConfigV1API, logger *zap.Logger) tools.MCPTool 
 			mcp.WithDescription("Get rollup-rules resource"),
 
 			mcp.WithString("slug",
-				mcp.Description(""),
+				mcp.Description("Slug of the rollup rule, as list_rollup_rules returns it."),
 				mcp.Required(),
 			),
 		),
@@ -38,6 +39,10 @@ func GetRollupRule(api *configv1.ConfigV1API, logger *zap.Logger) tools.MCPTool 
 
 			resp, err := api.RollupRule.ReadRollupRule(queryParams)
 			if err != nil {
+				var notFound *rollup_rule.ReadRollupRuleNotFound
+				if errors.As(err, &notFound) {
+					return nil, fmt.Errorf("failed to call ReadRollupRule: %s\nNo rollup rule has slug %q. Use list_rollup_rules to find the slug.", err, slug)
+				}
 				return nil, fmt.Errorf("failed to call ReadRollupRule: %s", err)
 			}
 			return &tools.Result{

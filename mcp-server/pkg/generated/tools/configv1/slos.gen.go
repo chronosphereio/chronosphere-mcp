@@ -2,6 +2,7 @@ package configv1
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -20,7 +21,7 @@ func GetSlo(api *configv1.ConfigV1API, logger *zap.Logger) tools.MCPTool {
 			mcp.WithDescription("Get slos resource"),
 
 			mcp.WithString("slug",
-				mcp.Description(""),
+				mcp.Description("Slug of the SLO, as list_slos returns it."),
 				mcp.Required(),
 			),
 		),
@@ -38,6 +39,10 @@ func GetSlo(api *configv1.ConfigV1API, logger *zap.Logger) tools.MCPTool {
 
 			resp, err := api.Slo.ReadSLO(queryParams)
 			if err != nil {
+				var notFound *s_l_o.ReadSLONotFound
+				if errors.As(err, &notFound) {
+					return nil, fmt.Errorf("failed to call ReadSLO: %s\nNo SLO has slug %q. Use list_slos to find the slug.", err, slug)
+				}
 				return nil, fmt.Errorf("failed to call ReadSLO: %s", err)
 			}
 			return &tools.Result{

@@ -17,6 +17,7 @@ package main
 import (
 	"bytes"
 	_ "embed"
+	"fmt"
 	"log"
 	"regexp"
 	"strings"
@@ -54,12 +55,24 @@ type ToolSpec struct {
 	Parameters  []ParameterSpec
 	// APIParam is the Go type name of the generated API parameter.
 	APIParam string
+	// NotFoundError, when set, is the format of the error for a slug the API
+	// does not find, taking the API's error and the slug.
+	NotFoundError string
 }
 
 type Entity struct {
 	Name      string
 	PkgName   string
 	ToolSpecs []ToolSpec
+}
+
+func (e Entity) HasNotFoundError() bool {
+	for _, spec := range e.ToolSpecs {
+		if spec.NotFoundError != "" {
+			return true
+		}
+	}
+	return false
 }
 
 type entitySpec struct {
@@ -103,11 +116,28 @@ func convertEntity(entity *clispec.Entity) Entity {
 		PkgName: entityPkgMap(inflect.Underscore(inflect.Singularize(entity.Name))),
 	}
 
-	ent.ToolSpecs = append(ent.ToolSpecs, convertToolSpec(inflect.Singularize(entity.Name), "Read", entity.Get))
-
-	if entity.IsNotSingleton() {
-		ent.ToolSpecs = append(ent.ToolSpecs, convertToolSpec(entity.Name, "List", entity.List))
+	read := convertToolSpec(inflect.Singularize(entity.Name), "Read", entity.Get)
+	if !entity.IsNotSingleton() {
+		ent.ToolSpecs = append(ent.ToolSpecs, read)
+		return ent
 	}
+
+	list := convertToolSpec(entity.Name, "List", entity.List)
+	noun := strings.ReplaceAll(inflect.Singularize(entity.Name), "-", " ")
+	if noun == "slo" {
+		noun = "SLO"
+	}
+	for i, param := range read.Parameters {
+		if param.Name != "slug" {
+			continue
+		}
+		if param.Description == "" {
+			read.Parameters[i].Description = fmt.Sprintf("Slug of the %s, as %s returns it.", noun, list.SnakeName)
+		}
+		read.NotFoundError = fmt.Sprintf("failed to call %s: %%s\nNo %s has slug %%q. Use %s to find the slug.",
+			read.APIParam, noun, list.SnakeName)
+	}
+	ent.ToolSpecs = append(ent.ToolSpecs, read, list)
 	return ent
 }
 

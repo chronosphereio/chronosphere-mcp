@@ -2,6 +2,7 @@ package configv1
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -20,7 +21,7 @@ func GetNotificationPolicy(api *configv1.ConfigV1API, logger *zap.Logger) tools.
 			mcp.WithDescription("Get notification-policies resource"),
 
 			mcp.WithString("slug",
-				mcp.Description(""),
+				mcp.Description("Slug of the notification policy, as list_notification_policies returns it."),
 				mcp.Required(),
 			),
 		),
@@ -38,6 +39,10 @@ func GetNotificationPolicy(api *configv1.ConfigV1API, logger *zap.Logger) tools.
 
 			resp, err := api.NotificationPolicy.ReadNotificationPolicy(queryParams)
 			if err != nil {
+				var notFound *notification_policy.ReadNotificationPolicyNotFound
+				if errors.As(err, &notFound) {
+					return nil, fmt.Errorf("failed to call ReadNotificationPolicy: %s\nNo notification policy has slug %q. Use list_notification_policies to find the slug.", err, slug)
+				}
 				return nil, fmt.Errorf("failed to call ReadNotificationPolicy: %s", err)
 			}
 			return &tools.Result{

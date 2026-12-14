@@ -2,6 +2,7 @@ package configv1
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -20,7 +21,7 @@ func GetRecordingRule(api *configv1.ConfigV1API, logger *zap.Logger) tools.MCPTo
 			mcp.WithDescription("Get recording-rules resource"),
 
 			mcp.WithString("slug",
-				mcp.Description(""),
+				mcp.Description("Slug of the recording rule, as list_recording_rules returns it."),
 				mcp.Required(),
 			),
 		),
@@ -38,6 +39,10 @@ func GetRecordingRule(api *configv1.ConfigV1API, logger *zap.Logger) tools.MCPTo
 
 			resp, err := api.RecordingRule.ReadRecordingRule(queryParams)
 			if err != nil {
+				var notFound *recording_rule.ReadRecordingRuleNotFound
+				if errors.As(err, &notFound) {
+					return nil, fmt.Errorf("failed to call ReadRecordingRule: %s\nNo recording rule has slug %q. Use list_recording_rules to find the slug.", err, slug)
+				}
 				return nil, fmt.Errorf("failed to call ReadRecordingRule: %s", err)
 			}
 			return &tools.Result{

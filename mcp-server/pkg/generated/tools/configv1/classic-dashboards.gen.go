@@ -2,6 +2,7 @@ package configv1
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -20,7 +21,7 @@ func GetClassicDashboard(api *configv1.ConfigV1API, logger *zap.Logger) tools.MC
 			mcp.WithDescription("Get classic-dashboards resource"),
 
 			mcp.WithString("slug",
-				mcp.Description(""),
+				mcp.Description("Slug of the classic dashboard, as list_classic_dashboards returns it."),
 				mcp.Required(),
 			),
 		),
@@ -38,6 +39,10 @@ func GetClassicDashboard(api *configv1.ConfigV1API, logger *zap.Logger) tools.MC
 
 			resp, err := api.ClassicDashboard.ReadClassicDashboard(queryParams)
 			if err != nil {
+				var notFound *classic_dashboard.ReadClassicDashboardNotFound
+				if errors.As(err, &notFound) {
+					return nil, fmt.Errorf("failed to call ReadClassicDashboard: %s\nNo classic dashboard has slug %q. Use list_classic_dashboards to find the slug.", err, slug)
+				}
 				return nil, fmt.Errorf("failed to call ReadClassicDashboard: %s", err)
 			}
 			return &tools.Result{

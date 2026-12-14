@@ -561,6 +561,16 @@ func TestGetLogToolNotFound(t *testing.T) {
 	assert.Contains(t, err.Error(), "not found")
 }
 
+func TestQueryLogsRangeToolEmptyQuery(t *testing.T) {
+	server := newFakeLogsServer(t, `{"gridData": {"columns": [{"name": "message"}], "rows": []}}`)
+	tools := newTestTools(t, server.URL)
+
+	_, err := callTool(t, tools, "query_logs_range", map[string]any{})
+	require.NoError(t, err)
+	require.Len(t, server.requests, 1)
+	assert.Empty(t, server.requests[0].Get("query"))
+}
+
 func TestGetLogHistogramTool(t *testing.T) {
 	server := newFakeLogsServer(t, `{
 		"time_series_data": {

@@ -115,7 +115,7 @@ To see every field of a log, pass its logID to the get_log tool.`),
 					mcp.Description("skip `offset` number of results before returning")),
 			),
 			Handler: func(ctx context.Context, request mcp.CallToolRequest) (*tools.Result, error) {
-				query, err := params.String(request, "query", true, "")
+				query, err := params.String(request, "query", false, "")
 				if err != nil {
 					return nil, err
 				}
@@ -270,7 +270,7 @@ To see which fields a log has, pass its logID to the get_log tool.`),
 					mcp.Required(),
 				),
 				mcp.WithNumber("limit",
-					mcp.Description("Maximum number of field values to return. Default is 100, at most 10000."),
+					mcp.Description("Maximum number of field values to return. Default is 100."),
 				),
 			),
 			Handler: func(ctx context.Context, request mcp.CallToolRequest) (*tools.Result, error) {

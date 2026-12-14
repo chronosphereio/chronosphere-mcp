@@ -61,13 +61,8 @@ func (t *Tools) MCPTools() []tools.MCPTool {
 		configv1.ListMappingRules(t.client, t.logger),
 		configv1.GetMonitor(t.client, t.logger),
 		configv1.ListMonitors(t.client, t.logger),
-		configv1.GetMutingRule(t.client, t.logger),
-		configv1.ListMutingRules(t.client, t.logger),
 		configv1.GetNotificationPolicy(t.client, t.logger),
 		configv1.ListNotificationPolicies(t.client, t.logger),
-		// Use the redacting wrappers, since the generated configv1 notifier tools return credentials.
-		GetNotifier(t.client, t.logger),
-		ListNotifiers(t.client, t.logger),
 		configv1.GetRecordingRule(t.client, t.logger),
 		configv1.ListRecordingRules(t.client, t.logger),
 		configv1.GetRollupRule(t.client, t.logger),

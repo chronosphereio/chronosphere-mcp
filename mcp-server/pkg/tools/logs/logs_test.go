@@ -559,6 +559,31 @@ func TestGetLogTool(t *testing.T) {
 		assert.True(t, after.Equal(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)))
 		assert.True(t, before.Equal(time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)))
 	})
+
+	t.Run("start equal to end searches the next minute", func(t *testing.T) {
+		_, err := callTool(t, tools, "get_log", map[string]any{
+			"id":    "abc",
+			"start": "2026-01-01T00:00:00Z",
+			"end":   "2026-01-01T00:00:00Z",
+		})
+		require.NoError(t, err)
+		req := server.requests[len(server.requests)-1]
+		assert.Equal(t, "2026-01-01T00:00:00.000Z", req.Get("time_range.after"))
+		assert.Equal(t, "2026-01-01T00:01:00.000Z", req.Get("time_range.before"))
+	})
+
+	for _, key := range []string{"log_id", "logID"} {
+		t.Run("id passed as "+key, func(t *testing.T) {
+			_, err := callTool(t, tools, "get_log", map[string]any{key: "abc"})
+			require.NoError(t, err)
+			assert.Equal(t, getLogQuery("abc"), server.requests[len(server.requests)-1].Get("query"))
+		})
+	}
+
+	t.Run("no id", func(t *testing.T) {
+		_, err := callTool(t, tools, "get_log", map[string]any{"start": "2026-01-01T00:00:00Z"})
+		require.EqualError(t, err, "missing required parameter: id")
+	})
 }
 
 func TestGetLogToolNotFound(t *testing.T) {

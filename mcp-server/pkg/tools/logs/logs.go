@@ -169,7 +169,8 @@ To see every field of a log, pass its logID to the get_log tool.`),
 				mcp.WithDescription(`Get a full log message by its ID. The ID is the unique identifier for the log.
 Searches the last 7 days unless start or end is set; set them to find an older log.`),
 				mcp.WithString("id",
-					mcp.Description("ID of the log message. This is the logID field in the log message."),
+					mcp.Description("The log's ID: the value of its logID field, as query_logs_range returns it."),
+					mcp.Required(),
 				),
 				mcp.WithString("start",
 					mcp.Description("Optional. Start time in RFC3339 format or timestamp in seconds. Defaults to end - 7 days."),
@@ -179,7 +180,7 @@ Searches the last 7 days unless start or end is set; set them to find an older l
 				),
 			),
 			Handler: func(ctx context.Context, request mcp.CallToolRequest) (*tools.Result, error) {
-				id, err := params.String(request, "id", true, "")
+				id, err := logIDParam(request)
 				if err != nil {
 					return nil, err
 				}
@@ -191,6 +192,11 @@ Searches the last 7 days unless start or end is set; set them to find an older l
 				start, err := params.Time(request, "start", false, end.Add(-getLogDefaultLookback))
 				if err != nil {
 					return nil, err
+				}
+				// A caller that knows the log's timestamp sets start and end to it, cut or
+				// rounded to the second.
+				if start.Equal(end) {
+					start, end = start.Add(-time.Minute), end.Add(time.Minute)
 				}
 				if err := params.CheckTimeRange(start, end); err != nil {
 					return nil, err
@@ -386,6 +392,22 @@ func pipe(query, operator string) string {
 		return q + " | " + operator
 	}
 	return operator
+}
+
+// logIDParam returns get_log's ID. Callers often pass it as log_id, like the
+// tools' other snake_case parameters, or as logID, the field query_logs_range
+// returns it in.
+func logIDParam(request mcp.CallToolRequest) (string, error) {
+	for _, key := range []string{"id", "log_id", "logID"} {
+		id, err := params.String(request, key, false, "")
+		if err != nil {
+			return "", err
+		}
+		if id != "" {
+			return id, nil
+		}
+	}
+	return "", errors.New("missing required parameter: id")
 }
 
 // getLogQuery returns the query that selects one log by ID with its full content.

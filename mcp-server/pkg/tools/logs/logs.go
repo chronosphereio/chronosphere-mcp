@@ -644,7 +644,7 @@ const logQuerySyntax = `field <op> "value" with op = or != (exact), =~ or !~ (re
 	`and OR); a space also means AND. Strings and search terms go in double or single quotes, numbers do ` +
 	`not. There is no IN (use =~ "a|b"), no * and no - for NOT; leave the query empty to match every ` +
 	`log. A key that itself contains dots goes in brackets, as in resource.attributes["k8s.cluster.name"]. ` +
-	`Example: service = "gateway" AND severity =~ "WARN|ERROR" AND "timeout"`
+	`Example: service = "api" AND severity =~ "WARN|ERROR" AND "timeout"`
 
 func withLogQueryParam() mcp.ToolOption {
 	return mcp.WithString("query",

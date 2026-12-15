@@ -595,6 +595,16 @@ func TestGetLogToolNotFound(t *testing.T) {
 	assert.Contains(t, err.Error(), "not found")
 }
 
+func TestQueryLogsRangeToolEmptyQuery(t *testing.T) {
+	server := newFakeLogsServer(t, `{"gridData": {"columns": [{"name": "message"}], "rows": []}}`)
+	tools := newTestTools(t, server.URL)
+
+	_, err := callTool(t, tools, "query_logs_range", map[string]any{})
+	require.NoError(t, err)
+	require.Len(t, server.requests, 1)
+	assert.Empty(t, server.requests[0].Get("query"))
+}
+
 func TestGetLogHistogramTool(t *testing.T) {
 	server := newFakeLogsServer(t, `{
 		"time_series_data": {
@@ -685,6 +695,14 @@ func TestListLogFieldValuesTool(t *testing.T) {
 				server.requests[0].Get("query"))
 		})
 	}
+}
+
+func TestLogQueryError(t *testing.T) {
+	rejected := logQueryError("failed to query logs range", version1.NewQueryLogsRangeDefault(http.StatusBadRequest))
+	assert.ErrorContains(t, rejected, "if the query was rejected, the syntax is: "+logQuerySyntax)
+
+	limited := logQueryError("failed to query logs range", version1.NewQueryLogsRangeDefault(http.StatusTooManyRequests))
+	assert.NotContains(t, limited.Error(), logQuerySyntax)
 }
 
 func TestCreateCompactSummary(t *testing.T) {

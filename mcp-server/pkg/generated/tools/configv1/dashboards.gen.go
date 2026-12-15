@@ -2,6 +2,7 @@ package configv1
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -20,7 +21,7 @@ func GetDashboard(api *configv1.ConfigV1API, logger *zap.Logger) tools.MCPTool {
 			mcp.WithDescription("Get dashboards resource"),
 
 			mcp.WithString("slug",
-				mcp.Description(""),
+				mcp.Description("Slug of the dashboard, as list_dashboards returns it."),
 				mcp.Required(),
 			),
 		),
@@ -38,6 +39,10 @@ func GetDashboard(api *configv1.ConfigV1API, logger *zap.Logger) tools.MCPTool {
 
 			resp, err := api.Dashboard.ReadDashboard(queryParams)
 			if err != nil {
+				var notFound *dashboard.ReadDashboardNotFound
+				if errors.As(err, &notFound) {
+					return nil, fmt.Errorf("failed to call ReadDashboard: %s\nNo dashboard has slug %q. Use list_dashboards to find the slug.", err, slug)
+				}
 				return nil, fmt.Errorf("failed to call ReadDashboard: %s", err)
 			}
 			return &tools.Result{

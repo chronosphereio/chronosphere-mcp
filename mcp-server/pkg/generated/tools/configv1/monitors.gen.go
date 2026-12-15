@@ -2,6 +2,7 @@ package configv1
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -20,7 +21,7 @@ func GetMonitor(api *configv1.ConfigV1API, logger *zap.Logger) tools.MCPTool {
 			mcp.WithDescription("Get monitors resource"),
 
 			mcp.WithString("slug",
-				mcp.Description(""),
+				mcp.Description("Slug of the monitor, as list_monitors returns it."),
 				mcp.Required(),
 			),
 		),
@@ -38,6 +39,10 @@ func GetMonitor(api *configv1.ConfigV1API, logger *zap.Logger) tools.MCPTool {
 
 			resp, err := api.Monitor.ReadMonitor(queryParams)
 			if err != nil {
+				var notFound *monitor.ReadMonitorNotFound
+				if errors.As(err, &notFound) {
+					return nil, fmt.Errorf("failed to call ReadMonitor: %s\nNo monitor has slug %q. Use list_monitors to find the slug.", err, slug)
+				}
 				return nil, fmt.Errorf("failed to call ReadMonitor: %s", err)
 			}
 			return &tools.Result{

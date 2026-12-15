@@ -2,6 +2,9 @@ package {{ .PkgName }}
 
 import (
 	"context"
+{{- if .Entity.HasNotFoundError }}
+	"errors"
+{{- end }}
 	"fmt"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -55,6 +58,12 @@ func {{ $toolSpec.CamelName }}(api *configv1.ConfigV1API, logger *zap.Logger) to
 
 		    resp, err := api.{{$entity.Name}}.{{$toolSpec.APIParam}}(queryParams)
             if err != nil {
+            {{- if $toolSpec.NotFoundError }}
+                var notFound *{{$entity.PkgName}}.{{$toolSpec.APIParam}}NotFound
+                if errors.As(err, &notFound) {
+                    return nil, fmt.Errorf({{ printf "%q" $toolSpec.NotFoundError }}, err, slug)
+                }
+            {{- end }}
                 return nil, fmt.Errorf("failed to call {{$toolSpec.APIParam}}: %s", err)
             }
             return &tools.Result{
